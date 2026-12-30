@@ -1,3 +1,7 @@
 -Q theories OmegaTheorem
 
+theories/Definitions.v
+theories/Substitution.v
+theories/StrongNormalisation.v
+theories/Duplicators.v
 theories/OmegaTheorem.v
