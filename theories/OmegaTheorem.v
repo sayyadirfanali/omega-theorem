@@ -1,17 +1,17 @@
-(** The argument itself, and the Omega theorem. *)
+(** the argument itself, and the Omega Theorem *)
 
 From Stdlib Require Import PeanoNat Lia.
 From OmegaTheorem Require Import
   Definitions Substitution StrongNormalisation Duplicators.
 
-(** * The pair (duplicators, size) goes down *)
+(** * The measure `(count_duplicators, size)` goes down *)
 
-(** `smaller M N`: fewer duplicators, or no more duplicators and smaller size *)
+(** `M` has fewer duplicators than `N`, or no more of them and a smaller `size` *)
 Definition smaller (M N : term) : Prop :=
   count_duplicators M < count_duplicators N \/
   (count_duplicators M <= count_duplicators N /\ size M < size N).
 
-(* it cannot go down forever *)
+(* `smaller` cannot go down forever *)
 Lemma smaller_wf : well_founded smaller.
 Proof.
   assert (H : forall d s M,
@@ -46,14 +46,9 @@ Proof.
   apply IH. unfold smaller in *. simpl. lia.
 Qed.
 
-(** The heart of the theorem (Proposition 4.12, cases 1 and 2). If no two
-    duplicators are side by side, running `(λx. P) Q` makes the pair go down:
-
-    - if `λx. P` is a duplicator, `Q` has none, so one duplicator is used up
-      and none are copied;
-    - if it is not, `Q` is not copied, so the term gets smaller. *)
+(** running `(λx. P) Q` makes the measure go down, which is the heart of the theorem (Proposition 4.12) *)
 Lemma smaller_beta P Q :
-  no_omega (app (lam P) Q) -> smaller (beta P Q) (app (lam P) Q).
+  no_duplicator_pair (app (lam P) Q) -> smaller (beta P Q) (app (lam P) Q).
 Proof.
   intro H.
   pose proof (duplicators_subst P 0 Q (single Q) (replaces_single Q)) as Hd.
@@ -61,11 +56,11 @@ Proof.
   change (subst (single Q) P) with (beta P Q) in Hd, Hs.
   unfold smaller. rewrite Hd. simpl.
   destruct (Nat.leb_spec (count 0 P) 1) as [Hc | Hc].
-  - (* not a duplicator: used at most once *)
+  - (* `λx. P` is not a duplicator, so `Q` is not copied and `size` goes down *)
     right.
     assert (count 0 P = 0 \/ count 0 P = 1) as [E | E] by lia;
       rewrite E in *; lia.
-  - (* a duplicator: `Q` has none *)
+  - (* `λx. P` is a duplicator, so `Q` has none and one duplicator is used up *)
     left.
     assert (E : count_duplicators Q = 0).
     { apply no_duplicator_iff.
@@ -74,28 +69,28 @@ Proof.
     rewrite E. lia.
 Qed.
 
-(* `M R1 ... Rn`: these two carry facts about the front `M` over to the whole *)
-Lemma no_omega_apps_head Rs : forall M, no_omega (apps M Rs) -> no_omega M.
+(* `M` has no duplicator pair if `M R1 ... Rn` has none *)
+Lemma no_duplicator_pair_apps_head Rs : forall M, no_duplicator_pair (apps M Rs) -> no_duplicator_pair M.
 Proof.
   induction Rs as [| R Rs IH]; intros M H; simpl in H; [exact H |].
-  apply (no_omega_app M R). apply IH. exact H.
+  apply (no_duplicator_pair_app M R). apply IH. exact H.
 Qed.
 
-(* replacing the front of `M R1 ... Rn` by something at least as good *)
-Lemma no_omega_apps Rs : forall M M',
+(* `M` can be replaced in `M R1 ... Rn` by any `M'` that is at least as good *)
+Lemma no_duplicator_pair_apps Rs : forall M M',
   (no_duplicator M -> no_duplicator M') ->
-  (no_omega M -> no_omega M') ->
-  no_omega (apps M Rs) -> no_omega (apps M' Rs).
+  (no_duplicator_pair M -> no_duplicator_pair M') ->
+  no_duplicator_pair (apps M Rs) -> no_duplicator_pair (apps M' Rs).
 Proof.
   induction Rs as [| R Rs IH]; intros M M' Hd Ho; simpl; [exact Ho |].
   apply IH; intro H.
-  - inversion H; subst. apply nc_app; auto.
-  - inversion H; subst; [apply nO_appl | apply nO_appr]; auto.
+  - inversion H; subst. apply nd_app; auto.
+  - inversion H; subst; [apply np_appl | apply np_appr]; auto.
 Qed.
 
-(** * Terms without `Ω` are strongly normalising (Proposition 4.12) *)
+(** * Terms in `Λ_Ω` are strongly normalising (Proposition 4.12) *)
 
-(* every term has one of the three shapes *)
+(* every term is `λx. P` or `x P1 ... Pn` or `(λx. P) Q R1 ... Rn` *)
 Lemma three_shapes M :
   (exists P, M = lam P) \/
   neutral M \/
@@ -112,10 +107,8 @@ Proof.
   - left. now exists P.
 Qed.
 
-(** The paper follows the perpetual strategy `F2` along an infinite path and
-    reaches a contradiction. Here it is a direct induction on the pair
-    (duplicators, size), which needs no strategy and no classical logic. *)
-Theorem no_omega_SN M : no_omega M -> SN M.
+(** direct induction on the measure, where the paper follows the strategy `F2` instead *)
+Theorem no_duplicator_pair_SN M : no_duplicator_pair M -> SN M.
 Proof.
   induction M as [M IH] using (well_founded_ind smaller_wf).
   intro H.
@@ -127,33 +120,31 @@ Proof.
   - (* `x P1 ... Pn` *)
     destruct Hne as [n | M N Hne].
     + apply SN_var.
-    + destruct (no_omega_app M N H) as [HM HN].
+    + destruct (no_duplicator_pair_app M N H) as [HM HN].
       apply SN_neutral.
       * apply IH; [apply smaller_appl | exact HM].
       * apply IH; [apply smaller_appr | exact HN].
       * exact Hne.
   - (* `(λx. P) Q R1 ... Rn` *)
     subst M.
-    pose proof (no_omega_apps_head Rs _ H) as Hredex.
+    pose proof (no_duplicator_pair_apps_head Rs _ H) as Hredex.
     apply SN_redex.
-    + (* `Q` stops *)
+    + (* `Q` is strongly normalising *)
       apply IH.
       * apply smaller_in_head. apply smaller_appr.
-      * apply (no_omega_app (lam P) Q). exact Hredex.
-    + (* and so does the term after running the redex *)
+      * apply (no_duplicator_pair_app (lam P) Q). exact Hredex.
+    + (* so is the term after running the redex *)
       apply IH.
       * apply smaller_apps. apply smaller_beta. exact Hredex.
-      * apply (no_omega_apps Rs (app (lam P) Q)).
+      * apply (no_duplicator_pair_apps Rs (app (lam P) Q)).
         -- apply no_duplicator_beta.
-        -- apply no_omega_beta.
+        -- apply no_duplicator_pair_beta.
         -- exact H.
 Qed.
 
-(** * Either there is no `Ω`, or we can find it (Remark 4.6)
+(** * Either `t` is in `Λ_Ω` or we can find `Ω` in it, without excluded middle (Remark 4.6) *)
 
-    This is decided by walking through the term, so no excluded middle is
-    needed. *)
-
+(* `x` is a substring if it occurs at least once *)
 Lemma substring_var t : forall n, 1 <= count n t -> substring (var n) t.
 Proof.
   induction t as [m | s IHs u IHu | s IHs]; intros n H; simpl in H.
@@ -165,7 +156,7 @@ Proof.
   - apply ss_skip. exact (IHs (S n) H).
 Qed.
 
-(* if `x` occurs at least twice, then `x x` is a substring *)
+(* `x x` is a substring if `x` occurs at least twice *)
 Lemma substring_twice t : forall n,
   2 <= count n t -> substring (app (var n) (var n)) t.
 Proof.
@@ -179,45 +170,47 @@ Proof.
   - apply ss_skip. exact (IHs (S n) H).
 Qed.
 
+(* a term without `ω` has no duplicators (Remark 4.4) *)
 Lemma no_duplicator_or_omega t : no_duplicator t \/ substring omega t.
 Proof.
   induction t as [n | s IHs u IHu | s IHs].
-  - left. apply nc_var.
+  - left. apply nd_var.
   - destruct IHs as [Hs | Hs]; [| right; now apply ss_appl].
     destruct IHu as [Hu | Hu]; [| right; now apply ss_appr].
-    left. now apply nc_app.
+    left. now apply nd_app.
   - destruct IHs as [Hs | Hs]; [| right; now apply ss_skip].
     destruct (Nat.leb_spec (count 0 s) 1) as [Hc | Hc].
-    + left. now apply nc_lam.
+    + left. now apply nd_lam.
     + right. apply ss_lam. now apply substring_twice.
 Qed.
 
-Lemma no_omega_or_Omega t : no_omega t \/ substring Omega t.
+(* a term without `Ω` has no two duplicators side by side (Remark 4.6) *)
+Lemma no_duplicator_pair_or_Omega t : no_duplicator_pair t \/ substring Omega t.
 Proof.
   induction t as [n | s IHs u IHu | s IHs].
-  - left. apply nO_var.
+  - left. apply np_var.
   - destruct IHs as [Hs | Hs]; [| right; now apply ss_appl].
     destruct IHu as [Hu | Hu]; [| right; now apply ss_appr].
     destruct (no_duplicator_or_omega s) as [Ds | Ds].
-    + left. now apply nO_appr.
+    + left. now apply np_appr.
     + destruct (no_duplicator_or_omega u) as [Du | Du].
-      * left. now apply nO_appl.
+      * left. now apply np_appl.
       * right. now apply ss_app.
   - destruct IHs as [Hs | Hs]; [| right; now apply ss_skip].
-    left. now apply nO_lam.
+    left. now apply np_lam.
 Qed.
 
-(** * The Omega theorem (Theorem 4.13) *)
+(** * Omega Theorem (Theorem 4.13) *)
 
-(** Every term with an infinite reduction path contains `Ω`. *)
+(** every term with an infinite reduction path contains `Ω` *)
 Theorem omega_theorem_holds : omega_theorem.
 Proof.
   intros M Hinf.
-  destruct (no_omega_or_Omega M) as [H | H].
+  destruct (no_duplicator_pair_or_Omega M) as [H | H].
   - exfalso. apply (SN_not_infinite M); [| exact Hinf].
-    apply no_omega_SN. exact H.
+    apply no_duplicator_pair_SN. exact H.
   - exact H.
 Qed.
 
-(* expected output: Closed under the global context *)
+(* prints `Closed under the global context`, which means no axioms *)
 Print Assumptions omega_theorem_holds.

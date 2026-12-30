@@ -1,4 +1,4 @@
-(** Strong normalisation, and how it behaves on the three shapes of term. *)
+(** strong normalisation, and how it behaves on the three shapes of terms *)
 
 From OmegaTheorem Require Import Definitions Substitution.
 
@@ -6,7 +6,7 @@ From OmegaTheorem Require Import Definitions Substitution.
 Inductive SN (M : term) : Prop :=
 | SN_intro : (forall N, step M N -> SN N) -> SN M.
 
-(* variable has no steps, so there is nothing to check *)
+(* a variable has no steps, so there is nothing to check *)
 Lemma SN_var n : SN (var n).
 Proof.
   apply SN_intro.
@@ -14,7 +14,7 @@ Proof.
   inversion H.
 Qed.
 
-(* whatever term a strongly normalising term steps to is strongly normalising *)
+(* whatever a strongly normalising term steps to is strongly normalising *)
 Lemma SN_step M N : SN M -> step M N -> SN N.
 Proof.
   intros [H] Hstep.
@@ -22,7 +22,7 @@ Proof.
   exact Hstep.
 Qed.
 
-(* if `P` is strongly normalising, then so is `λx. P` *)
+(* `λx. P` is strongly normalising if `P` is *)
 Lemma SN_lam P : SN P -> SN (lam P).
 Proof.
   intro H.
@@ -34,7 +34,7 @@ Proof.
   assumption.
 Qed.
 
-(* strongly normalising term has no infinite path *)
+(* a strongly normalising term has no infinite path *)
 Lemma SN_not_infinite M : SN M -> ~ infinite M.
 Proof.
   intro H.
@@ -48,13 +48,12 @@ Proof.
     intro i; exact (Hsteps (S i)).
 Qed.
 
-(* Shape #2: `x P1 ... Pn` *)
-
+(** `M` is `x P1 ... Pn` *)
 Inductive neutral : term -> Prop :=
 | ne_var n   : neutral (var n)
 | ne_app M N : neutral M -> neutral (app M N).
 
-(* term stays neutral after `step` *)
+(* a neutral term stays neutral after a `step` *)
 Lemma neutral_step M N : step M N -> neutral M -> neutral N.
 Proof.
   intro Hstep.
@@ -64,7 +63,7 @@ Proof.
   - apply ne_app. assumption.
 Qed.
 
-(* if `M` is `x P1 ... Pn`, then `M N` stops as soon as `M` and `N` do *)
+(* `M N` is strongly normalising if `M` and `N` are, and `M` is neutral *)
 Lemma SN_neutral M N : SN M -> SN N -> neutral M -> SN (app M N).
 Proof.
   intro HM. revert N.
@@ -82,15 +81,16 @@ Proof.
   - apply IHN. assumption.             (* a step inside `N` *)
 Qed.
 
+(* same as `SN_step`, for many steps *)
 Lemma SN_steps M N : steps M N -> SN M -> SN N.
 Proof.
   induction 1 as [M | M M' N Hstep _ IH]; intro H; [exact H |].
   apply IH. apply (SN_step M); assumption.
 Qed.
 
-(** * Shape #3: `(λx. P) Q R1 ... Rn` (Corollary 3.2) *)
+(** * Terms of the shape `(λx. P) Q R1 ... Rn` *)
 
-(** `apps M [R1; ...; Rn]` is `M R1 ... Rn` *)
+(** `M R1 ... Rn` *)
 Fixpoint apps (M : term) (Rs : list term) : term :=
   match Rs with
   | nil       => M
@@ -102,6 +102,7 @@ Inductive step_args : list term -> list term -> Prop :=
 | sa_here R R' Rs   : step R R' -> step_args (cons R Rs) (cons R' Rs)
 | sa_there R Rs Rs' : step_args Rs Rs' -> step_args (cons R Rs) (cons R Rs').
 
+(* `M` can step inside `M R1 ... Rn` *)
 Lemma step_apps_head Rs : forall M M',
   step M M' -> step (apps M Rs) (apps M' Rs).
 Proof.
@@ -109,6 +110,7 @@ Proof.
   apply IH. apply step_appl. exact H.
 Qed.
 
+(* so can any of the `Ri` *)
 Lemma step_apps_args Rs Rs' :
   step_args Rs Rs' -> forall M, step (apps M Rs) (apps M Rs').
 Proof.
@@ -117,7 +119,7 @@ Proof.
   - apply IH.
 Qed.
 
-(* if `M` is not a lambda, `M R1 ... Rn` steps in `M` or in one of the `Ri` *)
+(* `M R1 ... Rn` steps in `M` or in one of the `Ri`, if `M` is not a `λ` *)
 Lemma step_apps_inv Rs : forall M N,
   (forall P, M <> lam P) ->
   step (apps M Rs) N ->
@@ -135,9 +137,7 @@ Proof.
     + right. exists (cons R Rs'). split; [now apply sa_there | reflexivity].
 Qed.
 
-(** Corollary 3.2: if `Q` stops, and running the redex at the front gives
-    something that stops, then the whole term stops. Doing other steps first
-    leads nowhere new. *)
+(** doing other steps before running the redex at the front leads nowhere new (Corollary 3.2) *)
 Lemma SN_redex Q : SN Q ->
   forall P Rs, SN (apps (beta P Q) Rs) -> SN (apps (app (lam P) Q) Rs).
 Proof.
@@ -155,7 +155,7 @@ Proof.
       inversion H1 as [| P1' P2' H2 | |]; subst.
       apply (IHT (apps (beta P2' Q) Rs)); [| reflexivity].
       apply step_apps_head. apply step_subst. exact H2.
-    + (* a step inside `Q`: after the redex, one step for each copy *)
+    + (* a step inside `Q`, which becomes one step per copy after the redex *)
       apply IHQ; [exact H1 |].
       apply (SN_steps (apps (beta P Q) Rs)); [| apply SN_intro; exact HT].
       apply (steps_inside (fun x => apps x Rs)).

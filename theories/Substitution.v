@@ -1,17 +1,16 @@
+(** standard facts about de Bruijn substitution, not specific to this theorem *)
+
 From OmegaTheorem Require Import Definitions.
 
-(** * Substitution bookkeeping
-
-    Standard facts about de Bruijn substitution. Nothing here is specific to
-    the Omega theorem. *)
-
-(* names for the three functions written inline in `rename`, `subst`, `beta` *)
-Definition up_ren (r : nat -> nat) : nat -> nat :=
+(* what `rename` uses inside a `λ` *)
+Definition rename_in_lam (r : nat -> nat) : nat -> nat :=
   fun n => match n with 0 => 0 | S m => S (r m) end.
 
-Definition up (f : nat -> term) : nat -> term :=
+(* what `subst` uses inside a `λ` *)
+Definition subst_in_lam (f : nat -> term) : nat -> term :=
   fun n => match n with 0 => var 0 | S m => shift (f m) end.
 
+(* what `beta` uses to put `Q` in place of variable `0` *)
 Definition single (Q : term) : nat -> term :=
   fun n => match n with 0 => Q | S m => var m end.
 
@@ -21,12 +20,12 @@ Definition injective (r : nat -> nat) : Prop :=
 Lemma injective_S : injective S.
 Proof. intros a b H. injection H. auto. Qed.
 
-Lemma injective_up_ren r : injective r -> injective (up_ren r).
+Lemma injective_rename_in_lam r : injective r -> injective (rename_in_lam r).
 Proof.
   intros Hr [| a] [| b] H; simpl in H; try discriminate; auto.
 Qed.
 
-(* renamings and substitutions that agree everywhere give the same result *)
+(* functions that agree everywhere give the same result *)
 Lemma rename_ext t : forall r q,
   (forall n, r n = q n) -> rename r t = rename q t.
 Proof.
@@ -45,7 +44,7 @@ Proof.
   - f_equal. apply IHs. intros [| n]; simpl; [| rewrite H]; reflexivity.
 Qed.
 
-(* doing two in a row is the same as doing the combined one *)
+(* two in a row are the same as the combined one *)
 Lemma rename_rename t : forall r q,
   rename q (rename r t) = rename (fun n => q (r n)) t.
 Proof.
@@ -84,6 +83,7 @@ Proof.
     unfold shift. rewrite subst_rename, rename_subst. reflexivity.
 Qed.
 
+(* replacing every variable by itself changes nothing *)
 Lemma subst_var t : forall f, (forall n, f n = var n) -> subst f t = t.
 Proof.
   induction t as [n | s IHs u IHu | s IHs]; intros f H; simpl.
@@ -92,16 +92,16 @@ Proof.
   - f_equal. apply IHs. intros [| n]; [| rewrite H]; reflexivity.
 Qed.
 
-(* substituting before or after a β-step gives the same term *)
+(* `subst` before or after `beta` gives the same term *)
 Lemma subst_beta f P Q :
-  beta (subst (up f) P) (subst f Q) = subst f (beta P Q).
+  beta (subst (subst_in_lam f) P) (subst f Q) = subst f (beta P Q).
 Proof.
   unfold beta. rewrite !subst_subst. apply subst_ext.
   intros [| n]; simpl; [reflexivity |].
   unfold shift. rewrite subst_rename. apply subst_var. reflexivity.
 Qed.
 
-(* a step survives substitution and renaming *)
+(* a `step` survives `subst` and `rename` *)
 Lemma step_subst M N : step M N -> forall f, step (subst f M) (subst f N).
 Proof.
   induction 1 as [P Q | P1 P2 _ IH | P1 P2 Q _ IH | P Q1 Q2 _ IH]; intro f.
@@ -131,7 +131,7 @@ Proof.
   apply (steps_cons M M'); [exact Hstep | apply IH; exact H].
 Qed.
 
-(* if one step can be done inside a context `F`, so can many *)
+(* many steps can be done inside `F` if one can *)
 Lemma steps_inside (F : term -> term) :
   (forall M N, step M N -> step (F M) (F N)) ->
   forall M N, steps M N -> steps (F M) (F N).
@@ -141,7 +141,7 @@ Proof.
   apply (steps_cons (F M) (F M')); [apply HF; exact Hstep | exact IH].
 Qed.
 
-(* stepping inside what we substitute: one step for every copy *)
+(* steps in what we substitute become steps in the result, once per copy *)
 Lemma steps_subst t : forall f g,
   (forall n, steps (f n) (g n)) -> steps (subst f t) (subst g t).
 Proof.
