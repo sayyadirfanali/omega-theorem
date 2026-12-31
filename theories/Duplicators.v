@@ -1,9 +1,9 @@
-(** what duplicators are, how to count them, and why `beta` never puts two side by side *)
+(* what duplicators are, how to count them, and why `beta` never creates a pair *)
 
 From Stdlib Require Import PeanoNat Lia.
 From OmegaTheorem Require Import Definitions Substitution.
 
-(** number of free occurrences of variable `n` in `t` *)
+(* number of free occurrences of variable `n` in `t` *)
 Fixpoint count (n : nat) (t : term) : nat :=
   match t with
   | var m   => if Nat.eqb n m then 1 else 0
@@ -23,7 +23,7 @@ Proof. reflexivity. Qed.
 Example count_under : count 0 (app (var 0) (lam (var 1))) = 2.
 Proof. reflexivity. Qed.
 
-(** variables, applications and abstractions, each counted once *)
+(* variables, applications and abstractions, each counted once *)
 Fixpoint size (t : term) : nat :=
   match t with
   | var n   => S O
@@ -31,7 +31,7 @@ Fixpoint size (t : term) : nat :=
   | lam s   => S (size s)
   end.
 
-(** number of `λ` in `t` that are duplicators *)
+(* number of `λ` in `t` that are duplicators *)
 Fixpoint count_duplicators (t : term) : nat :=
   match t with
   | var n   => 0
@@ -39,52 +39,32 @@ Fixpoint count_duplicators (t : term) : nat :=
   | lam s   => (if Nat.leb (count 0 s) 1 then 0 else 1) + count_duplicators s
   end.
 
-(** `Λ_ω` has the terms with no duplicators (Definition 4.3) *)
-Inductive no_duplicator : term -> Prop :=
-| nd_var n   : no_duplicator (var n)
-| nd_lam P   : no_duplicator P -> count 0 P <= 1 -> no_duplicator (lam P)
-| nd_app P Q : no_duplicator P -> no_duplicator Q -> no_duplicator (app P Q).
-
-(** `Λ_Ω` has the terms with no two duplicators side by side (Definition 4.5) *)
-Inductive no_duplicator_pair : term -> Prop :=
-| np_var n    : no_duplicator_pair (var n)
-| np_lam P    : no_duplicator_pair P -> no_duplicator_pair (lam P)
-| np_appl P Q : no_duplicator_pair P -> no_duplicator Q -> no_duplicator_pair (app P Q)
-| np_appr P Q : no_duplicator P -> no_duplicator_pair Q -> no_duplicator_pair (app P Q).
-
-Goal size omega = 4.
-Proof. reflexivity. Qed.
-
-Goal count_duplicators omega = 1.
-Proof. reflexivity. Qed.
-
-Goal count_duplicators Omega = 2.
-Proof. reflexivity. Qed.
+(* no application in `t` has duplicators on both sides (Definition 4.5) *)
+Fixpoint pair_free (t : term) : Prop :=
+  match t with
+  | var n   => True
+  | app s u => pair_free s /\ pair_free u /\
+      (count_duplicators s = 0 \/ count_duplicators u = 0)
+  | lam s   => pair_free s
+  end.
 
 (* `λx. x` is not a duplicator *)
-Example id_no_duplicator : no_duplicator (lam (var 0)).
-Proof. apply nd_lam; [constructor | simpl; lia]. Qed.
+Goal count_duplicators (lam (var 0)) = 0.
+Proof. reflexivity. Qed.
 
 (* `λx. x x` is a duplicator *)
-Example omega_has_duplicator : ~ no_duplicator omega.
-Proof. unfold omega; intro H; inversion H; subst; simpl in *; lia. Qed.
+Goal count_duplicators (lam (app (var 0) (var 0))) = 1.
+Proof. reflexivity. Qed.
 
 (* `λx. x x (λz. z z)` has two duplicators, but one is inside the other *)
-Goal no_duplicator_pair (lam (app (app (var 0) (var 0)) (lam (app (var 0) (var 0))))).
-Proof.
-  apply np_lam, np_appr.
-  - apply nd_app; constructor.
-  - apply np_lam, np_appl; constructor.
-Qed.
+Goal pair_free (lam (app (app (var 0) (var 0)) (lam (app (var 0) (var 0))))).
+Proof. simpl. repeat split; auto. Qed.
 
-(* `Ω` has two duplicators side by side *)
-Goal ~ no_duplicator_pair Omega.
-Proof.
-  unfold Omega; intro H; inversion H; subst;
-    now apply omega_has_duplicator.
-Qed.
+(* `(λx. x x) (λx. x x)` has one on each side *)
+Goal ~ pair_free (app (lam (app (var 0) (var 0))) (lam (app (var 0) (var 0)))).
+Proof. simpl. intros [_ [_ [H | H]]]; discriminate. Qed.
 
-(** * What `rename` and `subst` do to `count`, `count_duplicators` and `size` *)
+(* what `rename` and `subst` do to `count`, `count_duplicators` and `size` *)
 
 (* a variable that `r` never produces does not occur in `rename r t` *)
 Lemma count_rename_absent t : forall n r,
@@ -98,7 +78,7 @@ Proof.
     intro E. injection E. apply H.
 Qed.
 
-(** `shift t` never mentions variable `0`, so nothing is captured *)
+(* `shift t` never mentions variable `0`, so nothing is captured *)
 Lemma count_shift_0 t : count 0 (shift t) = 0.
 Proof. apply count_rename_absent. discriminate. Qed.
 
@@ -140,7 +120,7 @@ Proof.
   - now rewrite IHs.
 Qed.
 
-(** `f` puts `Q` in place of variable `n` and lowers the variables above it by one *)
+(* `f` puts `Q` in place of variable `n` and lowers the variables above it by one *)
 Definition replaces (n : nat) (Q : term) (f : nat -> term) : Prop :=
   (forall i, i < n -> f i = var i) /\
   f n = Q /\
@@ -191,7 +171,7 @@ Proof.
     change (S m <? S n) with (m <? n). now destruct (m <? n).
 Qed.
 
-(** duplicators of `t`, plus those of `Q` once per copy (Lemma 4.11) *)
+(* duplicators of `t`, plus those of `Q` once per copy (Lemma 4.11) *)
 Lemma duplicators_subst t : forall n Q f,
   replaces n Q f ->
   count_duplicators (subst f t) =
@@ -233,127 +213,76 @@ Proof.
     unfold subst_in_lam in E. lia.
 Qed.
 
-(** * `beta` never creates two duplicators side by side (Lemma 4.7) *)
+(* duplicators after running `(λx. P) Q` *)
+Lemma duplicators_beta P Q :
+  count_duplicators (beta P Q) =
+    count_duplicators P + count 0 P * count_duplicators Q.
+Proof. exact (duplicators_subst P 0 Q (single Q) (replaces_single Q)). Qed.
 
-(* both ways of saying there are no duplicators agree (Remark 4.4) *)
-Lemma no_duplicator_iff t : no_duplicator t <-> count_duplicators t = 0.
+(* size after running `(λx. P) Q` *)
+Lemma size_beta P Q :
+  size (beta P Q) + count 0 P = size P + count 0 P * size Q.
+Proof. exact (size_subst P 0 Q (single Q) (replaces_single Q)). Qed.
+
+(* `beta` never creates a duplicator pair (Lemma 4.7) *)
+
+Lemma pair_free_rename t : forall r,
+  injective r -> pair_free t -> pair_free (rename r t).
 Proof.
-  split.
-  - induction 1 as [n | P _ IH Hc | P Q _ IHP _ IHQ]; simpl.
-    + reflexivity.
-    + destruct (Nat.leb_spec (count 0 P) 1); lia.
-    + lia.
-  - induction t as [n | s IHs u IHu | s IHs]; simpl; intro H.
-    + apply nd_var.
-    + apply nd_app; [apply IHs | apply IHu]; lia.
-    + destruct (Nat.leb_spec (count 0 s) 1) as [Hc | Hc]; [| lia].
-      apply nd_lam; [apply IHs; lia | exact Hc].
+  induction t as [n | s IHs u IHu | s IHs]; intros r Hr H; simpl in H |- *.
+  - exact I.
+  - destruct H as [Hs [Hu Hd]].
+    rewrite (duplicators_rename s r Hr), (duplicators_rename u r Hr).
+    repeat split; [now apply IHs | now apply IHu | exact Hd].
+  - exact (IHs (rename_in_lam r) (injective_rename_in_lam r Hr) H).
 Qed.
 
-(* `Λ_ω` is contained in `Λ_Ω` *)
-Lemma no_duplicator_implies_no_pair t : no_duplicator t -> no_duplicator_pair t.
-Proof.
-  induction 1 as [n | P _ IH _ | P Q _ IHP HQ _].
-  - apply np_var.
-  - apply np_lam. exact IH.
-  - apply np_appl; assumption.
-Qed.
+Lemma pair_free_shift t : pair_free t -> pair_free (shift t).
+Proof. exact (pair_free_rename t S injective_S). Qed.
 
-Lemma no_duplicator_rename t r :
-  injective r -> no_duplicator t -> no_duplicator (rename r t).
+(* either `Q` has no duplicators, or `t` has none and uses `Q` at most once *)
+Lemma pair_free_subst t : forall n Q f,
+  replaces n Q f -> pair_free t -> pair_free Q ->
+  count_duplicators Q = 0 \/ (count_duplicators t = 0 /\ count n t <= 1) ->
+  pair_free (subst f t).
 Proof.
-  intros Hr H. apply no_duplicator_iff in H. apply no_duplicator_iff.
-  now rewrite duplicators_rename.
-Qed.
-
-Lemma no_duplicator_pair_rename t : no_duplicator_pair t ->
-  forall r, injective r -> no_duplicator_pair (rename r t).
-Proof.
-  induction 1 as [n | P _ IH | P Q _ IH HQ | P Q HP _ IH]; intros r Hr; simpl.
-  - apply np_var.
-  - apply np_lam. exact (IH (rename_in_lam r) (injective_rename_in_lam r Hr)).
-  - apply np_appl; [apply IH; exact Hr | now apply no_duplicator_rename].
-  - apply np_appr; [now apply no_duplicator_rename | apply IH; exact Hr].
-Qed.
-
-(* neither `t` nor `Q` has duplicators (1 in Lemma 4.7) *)
-Lemma no_duplicator_subst t n Q f :
-  replaces n Q f -> no_duplicator t -> no_duplicator Q ->
-  no_duplicator (subst f t).
-Proof.
-  intros H Ht HQ. apply no_duplicator_iff in Ht, HQ. apply no_duplicator_iff.
-  rewrite (duplicators_subst t n Q f H), Ht, HQ. lia.
-Qed.
-
-(* `Q` disappears if its variable does not occur in `t` *)
-Lemma no_duplicator_subst_absent t n Q f :
-  replaces n Q f -> no_duplicator t -> count n t = 0 ->
-  no_duplicator (subst f t).
-Proof.
-  intros H Ht Hc. apply no_duplicator_iff in Ht. apply no_duplicator_iff.
-  rewrite (duplicators_subst t n Q f H), Ht, Hc. reflexivity.
-Qed.
-
-(* `Q` may have duplicators if it is used at most once (2 in Lemma 4.7) *)
-Lemma no_duplicator_pair_subst_once t : no_duplicator t -> forall n Q f,
-  replaces n Q f -> count n t <= 1 -> no_duplicator_pair Q -> no_duplicator_pair (subst f t).
-Proof.
-  induction 1 as [k | P _ IH _ | P1 P2 H1 IH1 H2 IH2];
-    intros n Q f H Hc HQ; simpl.
+  induction t as [k | s IHs u IHu | s IHs];
+    intros n Q f H Ht HQ Hc; simpl in Ht, Hc |- *.
   - destruct H as [Hlt [Heq Hgt]].
     destruct (Nat.lt_trichotomy k n) as [L | [E | G]].
-    + rewrite Hlt by exact L. apply np_var.
+    + rewrite Hlt by exact L. exact I.
     + subst k. rewrite Heq. exact HQ.
-    + rewrite Hgt by exact G. apply np_var.
-  - apply np_lam. apply (IH (S n) (shift Q) (subst_in_lam f)).
+    + rewrite Hgt by exact G. exact I.
+  - destruct Ht as [Hs [Hu Hd]]. repeat split.
+    + apply (IHs n Q f H Hs HQ). lia.
+    + apply (IHu n Q f H Hu HQ). lia.
+    + rewrite (duplicators_subst s n Q f H), (duplicators_subst u n Q f H).
+      destruct Hc as [HQ0 | [Hd0 Hn]].
+      * (* copies of `Q` add no duplicators *)
+        rewrite HQ0. lia.
+      * (* `Q` goes to one side only, and the other has no duplicators *)
+        assert (count n s = 0 \/ count n u = 0) as [E | E] by lia;
+          [left | right]; rewrite E; lia.
+  - apply (IHs (S n) (shift Q) (subst_in_lam f)).
     + now apply replaces_in_lam.
-    + exact Hc.
-    + exact (no_duplicator_pair_rename Q HQ S injective_S).
-  - simpl in Hc.
-    assert (count n P1 = 0 \/ count n P2 = 0) as [E | E] by lia.
-    + apply np_appr.
-      * now apply (no_duplicator_subst_absent P1 n Q).
-      * apply (IH2 n Q); [exact H | lia | exact HQ].
-    + apply np_appl.
-      * apply (IH1 n Q); [exact H | lia | exact HQ].
-      * now apply (no_duplicator_subst_absent P2 n Q).
-Qed.
-
-(* `Q` may be copied freely if it has no duplicators (3 in Lemma 4.7) *)
-Lemma no_duplicator_pair_subst t : no_duplicator_pair t -> forall n Q f,
-  replaces n Q f -> no_duplicator Q -> no_duplicator_pair (subst f t).
-Proof.
-  induction 1 as [k | P _ IH | P1 P2 _ IH H2 | P1 P2 H1 _ IH];
-    intros n Q f H HQ; simpl.
-  - apply no_duplicator_implies_no_pair.
-    apply (no_duplicator_subst (var k) n Q f); [exact H | apply nd_var | exact HQ].
-  - apply np_lam. apply (IH (S n) (shift Q) (subst_in_lam f)).
-    + now apply replaces_in_lam.
-    + exact (no_duplicator_rename Q S injective_S HQ).
-  - apply np_appl; [now apply (IH n Q) | now apply (no_duplicator_subst P2 n Q)].
-  - apply np_appr; [now apply (no_duplicator_subst P1 n Q) | now apply (IH n Q)].
+    + exact Ht.
+    + now apply pair_free_shift.
+    + rewrite duplicators_shift. lia.
 Qed.
 
 (* running `(λx. P) Q` creates no duplicators if there were none *)
-Lemma no_duplicator_beta P Q :
-  no_duplicator (app (lam P) Q) -> no_duplicator (beta P Q).
+Lemma no_duplicators_beta P Q :
+  count_duplicators (app (lam P) Q) = 0 -> count_duplicators (beta P Q) = 0.
 Proof.
-  intro H. inversion H as [| | L N HL HQ]; subst.
-  inversion HL as [| P' HP Hc |]; subst.
-  exact (no_duplicator_subst P 0 Q (single Q) (replaces_single Q) HP HQ).
+  rewrite duplicators_beta. simpl. intro H.
+  assert (count_duplicators P = 0 /\ count_duplicators Q = 0) as [HP HQ] by lia.
+  rewrite HP, HQ. lia.
 Qed.
 
-(** running `(λx. P) Q` never puts two duplicators side by side *)
-Lemma no_duplicator_pair_beta P Q : no_duplicator_pair (app (lam P) Q) -> no_duplicator_pair (beta P Q).
+(* running `(λx. P) Q` creates no duplicator pair if there was none *)
+Lemma pair_free_beta P Q : pair_free (app (lam P) Q) -> pair_free (beta P Q).
 Proof.
-  intro H. inversion H as [| | L N HL HQ | L N HL HQ]; subst.
-  - inversion HL as [| P' HP | |]; subst.
-    exact (no_duplicator_pair_subst P HP 0 Q (single Q) (replaces_single Q) HQ).
-  - inversion HL as [| P' HP Hc |]; subst.
-    exact (no_duplicator_pair_subst_once P HP 0 Q (single Q) (replaces_single Q) Hc HQ).
-Qed.
-
-Lemma no_duplicator_pair_app M N : no_duplicator_pair (app M N) -> no_duplicator_pair M /\ no_duplicator_pair N.
-Proof.
-  intro H. inversion H; subst; split; auto using no_duplicator_implies_no_pair.
+  intros [HP [HQ Hd]]. simpl in HP, Hd.
+  apply (pair_free_subst P 0 Q (single Q) (replaces_single Q) HP HQ).
+  revert Hd. destruct (Nat.leb_spec (count 0 P) 1); simpl; intro Hd; lia.
 Qed.

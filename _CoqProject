@@ -4,4 +4,6 @@ theories/Definitions.v
 theories/Substitution.v
 theories/StrongNormalisation.v
 theories/Duplicators.v
+theories/PairFree.v
 theories/OmegaTheorem.v
+theories/Runs.v

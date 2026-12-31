@@ -1,10 +1,6 @@
-(** strong normalisation, and how it behaves on the three shapes of terms *)
+(* strong normalisation, and how it behaves on the three shapes of terms *)
 
 From OmegaTheorem Require Import Definitions Substitution.
-
-(** strongly normalising (every reduction path stops) *)
-Inductive SN (M : term) : Prop :=
-| SN_intro : (forall N, step M N -> SN N) -> SN M.
 
 (* a variable has no steps, so there is nothing to check *)
 Lemma SN_var n : SN (var n).
@@ -34,21 +30,7 @@ Proof.
   assumption.
 Qed.
 
-(* a strongly normalising term has no infinite path *)
-Lemma SN_not_infinite M : SN M -> ~ infinite M.
-Proof.
-  intro H.
-  induction H as [M _ IH].
-  intros [f [Hstart Hsteps]].
-  subst M.
-  apply (IH (f 1)).
-  - exact (Hsteps 0).
-  - exists (fun i => f (S i)).
-    split; [reflexivity |].
-    intro i; exact (Hsteps (S i)).
-Qed.
-
-(** `M` is `x P1 ... Pn` *)
+(* `M` is `x P1 ... Pn` *)
 Inductive neutral : term -> Prop :=
 | ne_var n   : neutral (var n)
 | ne_app M N : neutral M -> neutral (app M N).
@@ -88,16 +70,16 @@ Proof.
   apply IH. apply (SN_step M); assumption.
 Qed.
 
-(** * Terms of the shape `(λx. P) Q R1 ... Rn` *)
+(* terms of the shape `(λx. P) Q R1 ... Rn` *)
 
-(** `M R1 ... Rn` *)
+(* `M R1 ... Rn` *)
 Fixpoint apps (M : term) (Rs : list term) : term :=
   match Rs with
   | nil       => M
   | cons R Rs => apps (app M R) Rs
   end.
 
-(** one of the arguments takes a step *)
+(* one of the arguments takes a step *)
 Inductive step_args : list term -> list term -> Prop :=
 | sa_here R R' Rs   : step R R' -> step_args (cons R Rs) (cons R' Rs)
 | sa_there R Rs Rs' : step_args Rs Rs' -> step_args (cons R Rs) (cons R Rs').
@@ -137,7 +119,7 @@ Proof.
     + right. exists (cons R Rs'). split; [now apply sa_there | reflexivity].
 Qed.
 
-(** doing other steps before running the redex at the front leads nowhere new (Corollary 3.2) *)
+(* doing other steps before running the redex at the front leads nowhere new (Corollary 3.2) *)
 Lemma SN_redex Q : SN Q ->
   forall P Rs, SN (apps (beta P Q) Rs) -> SN (apps (app (lam P) Q) Rs).
 Proof.

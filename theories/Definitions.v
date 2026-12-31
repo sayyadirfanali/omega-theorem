@@ -1,4 +1,4 @@
-(** definitions needed to state the theorem, and the only ones a reader must trust *)
+(* terms, `step` and `SN` *)
 
 Inductive term : Type :=
 | var : nat -> term
@@ -40,59 +40,6 @@ Inductive step : term -> term -> Prop :=
 (* `(Q1 => Q2) -> (P Q1 => P Q2)` *)
 | step_appr P Q1 Q2   : step Q1 Q2 -> step (app P Q1) (app P Q2).
 
-(* `P <| Q` means `P` is left after deleting parts of `Q` *)
-Inductive substring : term -> term -> Prop :=
-(* `x <| x` *)
-| ss_var n            : substring (var n) (var n)
-
-(* `P <| Q -> P <| λx. Q` *)
-| ss_skip P Q         : substring (shift P) Q -> substring P (lam Q)
-
-(* `P <| Q -> P <| Q Z` *)
-| ss_appl P Q Z       : substring P Q -> substring P (app Q Z)
-
-(* `P <| Q -> P <| Z Q` *)
-| ss_appr P Q Z       : substring P Q -> substring P (app Z Q)
-
-(* `P <| Q -> λx. P <| λx. Q` *)
-| ss_lam P Q          : substring P Q -> substring (lam P) (lam Q)
-
-(* `P1 <| Q1 -> P2 <| Q2 -> P1 P2 <| Q1 Q2` *)
-| ss_app P1 P2 Q1 Q2  : substring P1 Q1 -> substring P2 Q2 ->
-    substring (app P1 P2) (app Q1 Q2).
-
-(* `λx. x x` *)
-Definition omega := lam (app (var 0) (var 0)).
-
-(* `(λx. x x) (λx. x x)` *)
-Definition Omega := app omega omega.
-
-(** Example 4.2 (iii) *)
-Goal substring omega (lam (lam (app (app (var 0) (var 5)) (var 0)))).
-Proof.
-  apply ss_skip, ss_lam, ss_app; [apply ss_appl |]; constructor.
-Qed.
-
-(** Example 4.2 (ix) *)
-Goal ~ substring omega (lam (app (var 0) (lam (var 0)))).
-Proof.
-  unfold omega.
-  intro H.
-  repeat match goal with
-  | H : substring _ _ |- _ => cbv in H; inversion H; clear H; subst
-  end.
-Qed.
-
-(* `M` has an infinite reduction path *)
-Definition infinite (M : term) : Prop :=
-  exists f : nat -> term, f 0 = M /\ forall i, step (f i) (f (S i)).
-
-Example Omega_infinite : infinite Omega.
-Proof.
-  exists (fun _ => Omega); split; [reflexivity |].
-  intros _; exact (step_beta _ _).
-Qed.
-
-(** Omega Theorem (Theorem 4.13), proved in `OmegaTheorem.v` *)
-Definition omega_theorem : Prop :=
-  forall M, infinite M -> substring Omega M.
+(* every reduction path from `M` stops *)
+Inductive SN (M : term) : Prop :=
+| SN_intro : (forall N, step M N -> SN N) -> SN M.

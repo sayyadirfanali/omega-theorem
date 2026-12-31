@@ -1,4 +1,4 @@
-(** standard facts about de Bruijn substitution, not specific to this theorem *)
+(* standard facts about de Bruijn substitution, not specific to this theorem *)
 
 From OmegaTheorem Require Import Definitions.
 
@@ -120,7 +120,7 @@ Proof.
   rewrite !E. apply step_subst. exact H.
 Qed.
 
-(** zero or more steps *)
+(* zero or more steps *)
 Inductive steps : term -> term -> Prop :=
 | steps_refl M     : steps M M
 | steps_cons M N K : step M N -> steps N K -> steps M K.
