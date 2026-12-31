@@ -7,3 +7,4 @@
 CoqMakefile
 CoqMakefile.conf
 .lia.cache
+.nia.cache

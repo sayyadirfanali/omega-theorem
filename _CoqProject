@@ -7,3 +7,4 @@ theories/Duplicators.v
 theories/PairFree.v
 theories/OmegaTheorem.v
 theories/Runs.v
+theories/Bound.v
