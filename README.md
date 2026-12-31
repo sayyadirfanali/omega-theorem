@@ -266,7 +266,7 @@ The proofs are explained in [PROOFS.md](PROOFS.md). In short:
 
 - [`pair_free_exponential`](PROOFS.md#pair_free_exponential-boundv): This limit is at most exponential in the size of the term.
 
-## Differences from Original Paper
+## Differences from the Original Paper
 
 The paper assumes that a pair-free term can run forever, and follows a reduction strategy called `F2` to get a contradiction.
 This is not constructive for two reasons:
@@ -274,9 +274,7 @@ This is not constructive for two reasons:
 - At each step, `F2` has to know whether a part of the term terminates, and no program can decide this.
 - A contradiction only shows that there is no infinite reduction. This is weaker than `SN`, unless we use classical logic.
 
-Instead, we use well-founded induction on terms, ordered by `(duplicator count, term size)`.
-This builds `SN` directly.
-
+Instead, we use well-founded induction on terms, ordered by `(duplicator count, term size)` which builds `SN` directly.
 
 ## Files
 
