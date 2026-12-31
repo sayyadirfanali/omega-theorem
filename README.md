@@ -266,9 +266,9 @@ The proofs are explained in [PROOFS.md](PROOFS.md). In short:
 
 - [`pair_free_exponential`](PROOFS.md#pair_free_exponential-boundv): This limit is at most exponential in the size of the term.
 
-## Differences from Morten's Paper
+## Differences from Morten's Treatment
 
-The paper follows a reduction strategy called `F2`.
+The paper below follows a reduction strategy called `F2`.
 `F2` requires knowledge, at each reduction step, of whether a part of the term terminates, which makes `F2` non-constructive as no program can decide this.
 
 In order to stay constructive, we do not use `F2`.

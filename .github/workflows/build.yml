@@ -1,0 +1,22 @@
+name: build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check all the proofs
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD":/src:ro rocq/rocq-prover:9.1.1 \
+            bash -c 'cp -r /src ~/build && cd ~/build && make' 2>&1 | tee build.log
+
+      - name: Check that no axioms are used
+        run: |
+          ! grep '^Axioms:' build.log
