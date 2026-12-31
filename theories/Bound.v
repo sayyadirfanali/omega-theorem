@@ -4,7 +4,7 @@ From Stdlib Require Import PeanoNat Lia.
 From OmegaTheorem Require Import
   Definitions Substitution StrongNormalisation Duplicators PairFree OmegaTheorem Runs.
 
-(* uses of the variable of each duplicator, multiplied together *)
+(* copies of the variable of each duplicator, multiplied together *)
 Fixpoint copy (t : term) : nat :=
   match t with
   | var n   => 1

@@ -266,18 +266,17 @@ The proofs are explained in [PROOFS.md](PROOFS.md). In short:
 
 - [`pair_free_exponential`](PROOFS.md#pair_free_exponential-boundv): This limit is at most exponential in the size of the term.
 
-## Differences from Morten's Treatment
+## Differences from Original Paper
 
-The paper below follows a reduction strategy called `F2`.
-`F2` requires knowledge, at each reduction step, of whether a part of the term terminates, which makes `F2` non-constructive as no program can decide this.
+The paper assumes that a pair-free term can run forever, and follows a reduction strategy called `F2` to get a contradiction.
+This is not constructive for two reasons:
 
-In order to stay constructive, we do not use `F2`.
-Instead, we use well-founded induction on the measure `(duplicator count, term size)`.
+- At each step, `F2` has to know whether a part of the term terminates, and no program can decide this.
+- A contradiction only shows that there is no infinite reduction. This is weaker than `SN`, unless we use classical logic.
 
-These results in the paper are stronger than ours:
+Instead, we use well-founded induction on terms, ordered by `(duplicator count, term size)`.
+This builds `SN` directly.
 
-- Lemma 4.7 shows that every step keeps a term pair-free. We prove this only for the redex at the front.
-- Lemma 3.18 gives the exact length of the longest reduction. We prove only the upper limit.
 
 ## Files
 
