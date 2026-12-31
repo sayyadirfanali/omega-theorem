@@ -134,7 +134,7 @@ So it must embed `Ω`, as that is the only other option.
 
 ```coq
 Theorem pair_free_bound M : forall k N,
-  pair_free M -> run k M N -> k <= size M * uses M.
+  pair_free M -> run k M N -> k <= size M * copy M.
 ```
 
 We know that a pair-free term terminates. Now we prove how many steps it can take.
@@ -158,24 +158,24 @@ But we know more than this.
 If a duplicator uses its variable `c` times, the term gets less than `c` times bigger.
 
 So, instead of counting each duplicator as 1, we count how many times it uses its variable, and multiply these numbers together.
-This is `uses`.
+This is `copy`.
 
-Now we don't need two numbers any more. We can multiply them into one, `size * uses`.
+Now we don't need two numbers any more. We can multiply them into one, `size * copy`.
 
 For example, in `(λx. x x) (a b c)  →  (a b c) (a b c)`
 
 - `size` goes from 10 to 11
-- `uses` goes from 2 to 1, as the only duplicator is spent
-- `size * uses` goes from 20 to 11
+- `copy` goes from 2 to 1, as the only duplicator is spent
+- `size * copy` goes from 20 to 11
 
 In general, say we reduce `(λx. P) Q` at the front, where `P` uses `x` exactly `c` times.
 We have the same two possibilities as in `pair_free_SN`:
 
-1. `c` is 0 or 1: This means `Q` is not copied. So, the size goes down, and `uses` doesn't go up.
+1. `c` is 0 or 1: This means `Q` is not copied. So, the size goes down, and `copy` doesn't go up.
 
-2. `c` is 2 or more: This means `λx. P` is a duplicator, and `Q` must be duplicator-free. Only `Q` is copied, so the term gets less than `c` times bigger. But the duplicator is spent, and the copies of `Q` don't bring any new ones. So, `uses` gets exactly `c` times smaller.
+2. `c` is 2 or more: This means `λx. P` is a duplicator, and `Q` must be duplicator-free. Only `Q` is copied, so the term gets less than `c` times bigger. But the duplicator is spent, and the copies of `Q` don't bring any new ones. So, `copy` gets exactly `c` times smaller.
 
-In both cases, `size * uses` goes down by at least 1.
+In both cases, `size * copy` goes down by at least 1.
 If it is 20 at the start, then there can be at most 20 steps at the front.
 
 But what if someone reduces in a different order, and takes more steps?
@@ -190,13 +190,13 @@ We prove in `Runs.v` that they cannot gain anything by this (one half of Lemma 3
 
 ```coq
 Theorem long_run_Omega M N k :
-  run k M N -> size M * uses M < k -> substring Omega M.
+  run k M N -> size M * copy M < k -> substring Omega M.
 ```
 
 This is a stronger version of the Omega Theorem.
 
 A term doesn't have to run forever for us to know that it embeds `Ω`.
-It is enough if it can take more than `size * uses` steps.
+It is enough if it can take more than `size * copy` steps.
 
 The proof is simple.
 If the term was pair-free, it could not take this many steps.
@@ -212,13 +212,13 @@ Theorem pair_free_exponential M N k :
 This theorem tells us how big the limit can get, if we only know the size of the term.
 
 A duplicator needs space. To use its variable `c` times, it takes up about `2c + 1` of the size.
-So, a term of size `n` can only have so many of them, and `uses` cannot be more than `3^((n + 1) / 7)`.
+So, a term of size `n` can only have so many of them, and `copy` cannot be more than `3^((n + 1) / 7)`.
 
 This means that a pair-free term of size `n` can take at most `n * 3^((n + 1) / 7)` steps.
 For example, a term of size 20 can take at most `20 * 27 = 540` steps.
 
 The 3 and 7 are there because using a variable 3 times gives the most for its space.
-It multiplies `uses` by 3 and takes up 7.
+It multiplies `copy` by 3 and takes up 7.
 The theorem uses 7th powers only to avoid fractions.
 
 This only works for pair-free terms.

@@ -1,41 +1,41 @@
-(* a pair free term `M` stops within `size M * uses M` steps *)
+(* a pair free term `M` stops within `size M * copy M` steps *)
 
 From Stdlib Require Import PeanoNat Lia.
 From OmegaTheorem Require Import
   Definitions Substitution StrongNormalisation Duplicators PairFree OmegaTheorem Runs.
 
 (* uses of the variable of each duplicator, multiplied together *)
-Fixpoint uses (t : term) : nat :=
+Fixpoint copy (t : term) : nat :=
   match t with
   | var n   => 1
-  | app s u => uses s * uses u
-  | lam s   => Nat.max 1 (count 0 s) * uses s
+  | app s u => copy s * copy u
+  | lam s   => Nat.max 1 (count 0 s) * copy s
   end.
 
 (* `λx. x x` *)
-Goal uses (lam (app (var 0) (var 0))) = 2.
+Goal copy (lam (app (var 0) (var 0))) = 2.
 Proof. reflexivity. Qed.
 
 (* `λx. x` *)
-Goal uses (lam (var 0)) = 1.
+Goal copy (lam (var 0)) = 1.
 Proof. reflexivity. Qed.
 
-Lemma uses_pos t : 1 <= uses t.
-Proof. induction t as [n | s IHs u IHu | s IHs]; cbn [uses]; nia. Qed.
+Lemma copy_pos t : 1 <= copy t.
+Proof. induction t as [n | s IHs u IHu | s IHs]; cbn [copy]; nia. Qed.
 
 (* no duplicators, nothing to multiply *)
-Lemma uses_no_duplicators t : count_duplicators t = 0 -> uses t = 1.
+Lemma copy_no_duplicators t : count_duplicators t = 0 -> copy t = 1.
 Proof.
-  induction t as [n | s IHs u IHu | s IHs]; simpl count_duplicators; cbn [uses]; intro H.
+  induction t as [n | s IHs u IHu | s IHs]; simpl count_duplicators; cbn [copy]; intro H.
   - reflexivity.
   - rewrite IHs, IHu by lia. reflexivity.
   - rewrite IHs by lia. revert H.
     destruct (Nat.leb_spec (count 0 s) 1); lia.
 Qed.
 
-Lemma uses_rename t : forall r, injective r -> uses (rename r t) = uses t.
+Lemma copy_rename t : forall r, injective r -> copy (rename r t) = copy t.
 Proof.
-  induction t as [n | s IHs u IHu | s IHs]; intros r Hr; simpl rename; cbn [uses].
+  induction t as [n | s IHs u IHu | s IHs]; intros r Hr; simpl rename; cbn [copy].
   - reflexivity.
   - now rewrite (IHs r Hr), (IHu r Hr).
   - pose proof (injective_rename_in_lam r Hr) as Hu.
@@ -44,12 +44,12 @@ Proof.
     simpl in E1. unfold rename_in_lam in E1, E2. now rewrite E1, E2.
 Qed.
 
-(* `uses` of `t`, times `uses` of `Q` once per copy *)
-Lemma uses_subst t : forall n Q f,
-  replaces n Q f -> uses (subst f t) = uses t * uses Q ^ count n t.
+(* `copy` of `t`, times `copy` of `Q` once per copy *)
+Lemma copy_subst t : forall n Q f,
+  replaces n Q f -> copy (subst f t) = copy t * copy Q ^ count n t.
 Proof.
   induction t as [k | s IHs u IHu | s IHs]; intros n Q f H;
-    simpl subst; cbn [uses count].
+    simpl subst; cbn [copy count].
   - destruct H as [Hlt [Heq Hgt]].
     destruct (Nat.eqb_spec n k) as [E | E].
     + subst k. rewrite Heq. simpl. lia.
@@ -60,26 +60,26 @@ Proof.
   - pose proof (replaces_in_lam n Q f H) as Hu.
     pose proof (IHs (S n) (shift Q) (subst_in_lam f) Hu) as E1.
     pose proof (count_subst s 0 (S n) (shift Q) (subst_in_lam f) Hu) as E2.
-    replace (uses (shift Q)) with (uses Q) in E1
-      by (symmetry; exact (uses_rename Q S injective_S)).
+    replace (copy (shift Q)) with (copy Q) in E1
+      by (symmetry; exact (copy_rename Q S injective_S)).
     rewrite count_shift_0, Nat.mul_0_r, Nat.add_0_r in E2.
     simpl in E2. unfold subst_in_lam in E1, E2. rewrite E1, E2. lia.
 Qed.
 
-(* `uses` after running `(λx. P) Q` *)
-Lemma uses_beta P Q : uses (beta P Q) = uses P * uses Q ^ count 0 P.
-Proof. exact (uses_subst P 0 Q (single Q) (replaces_single Q)). Qed.
+(* `copy` after running `(λx. P) Q` *)
+Lemma copy_beta P Q : copy (beta P Q) = copy P * copy Q ^ count 0 P.
+Proof. exact (copy_subst P 0 Q (single Q) (replaces_single Q)). Qed.
 
-(* `R1 ... Rn` add a fixed `r` to `size` and multiply `uses` by a fixed `u` *)
+(* `R1 ... Rn` add a fixed `r` to `size` and multiply `copy` by a fixed `u` *)
 Lemma measure_apps Rs : exists r u, 1 <= u /\ forall M,
-  size (apps M Rs) = size M + r /\ uses (apps M Rs) = uses M * u.
+  size (apps M Rs) = size M + r /\ copy (apps M Rs) = copy M * u.
 Proof.
   induction Rs as [| R Rs [r [u [Hu IH]]]].
   - exists 0, 1. split; [lia |]. intro M. simpl. lia.
-  - exists (S (size R + r)), (uses R * u). split.
-    + pose proof (uses_pos R). nia.
+  - exists (S (size R + r)), (copy R * u). split.
+    + pose proof (copy_pos R). nia.
     + intro M. simpl apps. destruct (IH (app M R)) as [E1 E2].
-      rewrite E1, E2. simpl size. cbn [uses]. lia.
+      rewrite E1, E2. simpl size. cbn [copy]. lia.
 Qed.
 
 (* a run of `λx. P` is a run of `P` *)
@@ -130,7 +130,7 @@ Proof.
   nia.
 Qed.
 
-(* `Q` is copied `c` times, but `uses` is divided by `c` *)
+(* `Q` is copied `c` times, but `copy` is divided by `c` *)
 Lemma room_used j b c p q r w :
   1 <= w -> 1 <= c -> b + c = p + c * q ->
   j <= (b + r) * w ->
@@ -143,9 +143,9 @@ Proof.
   nia.
 Qed.
 
-(* every run from a pair free term is at most `size * uses` long *)
+(* every run from a pair free term is at most `size * copy` long *)
 Theorem pair_free_bound M : forall k N,
-  pair_free M -> run k M N -> k <= size M * uses M.
+  pair_free M -> run k M N -> k <= size M * copy M.
 Proof.
   induction M as [M IH] using (well_founded_ind smaller_wf).
   intros k N H Hrun.
@@ -153,7 +153,7 @@ Proof.
   - (* `λx. P` *)
     subst M. destruct (run_lam k P N Hrun) as [N' HN].
     pose proof (IH P (smaller_lam P) k N' H HN).
-    simpl size. cbn [uses]. nia.
+    simpl size. cbn [copy]. nia.
   - (* `x P1 ... Pn` *)
     destruct Hne as [n | M K Hne].
     + inversion Hrun as [| k' M' N1 K Hstep _]; subst; [lia | inversion Hstep].
@@ -161,8 +161,8 @@ Proof.
       destruct (run_neutral k M K N Hne Hrun) as [i [j [M' [K' [Hi [Hj E]]]]]].
       pose proof (IH M (smaller_appl M K) i M' HM Hi) as BM.
       pose proof (IH K (smaller_appr M K) j K' HK Hj) as BK.
-      pose proof (uses_pos M). pose proof (uses_pos K).
-      subst k. simpl size. cbn [uses]. nia.
+      pose proof (copy_pos M). pose proof (copy_pos K).
+      subst k. simpl size. cbn [copy]. nia.
   - (* `(λx. P) Q R1 ... Rn` *)
     subst M.
     pose proof (pair_free_apps_head Rs _ H) as Hredex.
@@ -177,9 +177,9 @@ Proof.
     destruct (Happs (app (lam P) Q)) as [E1 E2].
     destruct (Happs (beta P Q)) as [E3 E4].
     pose proof (size_beta P Q) as Hsize.
-    rewrite uses_beta in E4.
-    pose proof (uses_pos P) as HuP. pose proof (uses_pos Q) as HuQ.
-    rewrite E1, E2. simpl size. cbn [uses].
+    rewrite copy_beta in E4.
+    pose proof (copy_pos P) as HuP. pose proof (copy_pos Q) as HuQ.
+    rewrite E1, E2. simpl size. cbn [copy].
     destruct (Nat.eq_dec (count 0 P) 0) as [Hc | Hc].
     + (* `x` is not used, so count the steps of `Q` separately *)
       destruct (run_redex_unused k P Q Rs N Hc Hrun)
@@ -192,7 +192,7 @@ Proof.
       rewrite Hc in Hsize |- *.
       replace (size (beta P Q)) with (size P) in BT by lia.
       apply (Nat.le_trans _ (i + j + 1)); [exact Hk |].
-      replace (Nat.max 1 0 * uses P) with (uses P) by (simpl; lia).
+      replace (Nat.max 1 0 * copy P) with (copy P) by (simpl; lia).
       now apply room_unused.
     + (* `x` is used, so run the redex first *)
       destruct (run_redex_used k P Q Rs N) as [j [N' [Hj Hk]]]; [lia | exact Hrun |].
@@ -200,30 +200,30 @@ Proof.
       rewrite E3, E4 in BT.
       apply (Nat.le_trans _ (j + 1)); [exact Hk |].
       replace (Nat.max 1 (count 0 P)) with (count 0 P) by lia.
-      replace (count 0 P * uses P * uses Q * u)
-        with (count 0 P * (uses P * uses Q * u)) by lia.
+      replace (count 0 P * copy P * copy Q * u)
+        with (count 0 P * (copy P * copy Q * u)) by lia.
       (* `Q` is used once, or it has no duplicators *)
-      assert (E : uses Q ^ count 0 P = uses Q).
+      assert (E : copy Q ^ count 0 P = copy Q).
       { destruct (Nat.eq_dec (count 0 P) 1) as [E | E].
         - rewrite E. apply Nat.pow_1_r.
         - assert (HQ0 : count_duplicators Q = 0).
           { revert Hd. destruct (Nat.leb_spec (count 0 P) 1); lia. }
-          rewrite (uses_no_duplicators Q HQ0). apply Nat.pow_1_l. }
+          rewrite (copy_no_duplicators Q HQ0). apply Nat.pow_1_l. }
       rewrite E in BT.
       apply (room_used j (size (beta P Q))); [| lia | exact Hsize | exact BT].
       nia.
 Qed.
 
-(* a run longer than `size M * uses M` needs `Ω` *)
+(* a run longer than `size M * copy M` needs `Ω` *)
 Theorem long_run_Omega M N k :
-  run k M N -> size M * uses M < k -> substring Omega M.
+  run k M N -> size M * copy M < k -> substring Omega M.
 Proof.
   intros Hrun Hk.
   destruct (pair_free_or_Omega M) as [H | H]; [| exact H].
   pose proof (pair_free_bound M k N H Hrun). lia.
 Qed.
 
-(* `uses` is at most exponential in `size` *)
+(* `copy` is at most exponential in `size` *)
 
 (* number of free occurrences of all variables from `n` up *)
 Fixpoint count_from (n : nat) (t : term) : nat :=
@@ -242,7 +242,7 @@ Proof.
 Qed.
 
 (* `3` uses are the best value for their `size`, as `3 ^ 7 = 3 ^ (2 * 3 + 1)` *)
-Lemma pow_uses c : c ^ 7 <= 3 ^ (2 * c + 1).
+Lemma pow_copy c : c ^ 7 <= 3 ^ (2 * c + 1).
 Proof.
   destruct c as [| [| [| c]]]; [simpl; lia | simpl; lia | simpl; lia |].
   induction c as [| c IH]; [simpl; lia |].
@@ -253,9 +253,9 @@ Proof.
 Qed.
 
 (* each free variable still has room for a use *)
-Lemma uses_size_free t : uses t ^ 7 * 3 ^ (2 * count_from 0 t) <= 3 ^ S (size t).
+Lemma copy_size_free t : copy t ^ 7 * 3 ^ (2 * count_from 0 t) <= 3 ^ S (size t).
 Proof.
-  induction t as [n | s IHs u IHu | s IHs]; cbn [uses size count_from].
+  induction t as [n | s IHs u IHu | s IHs]; cbn [copy size count_from].
   - simpl. lia.
   - replace (2 * (count_from 0 s + count_from 0 u))
       with (2 * count_from 0 s + 2 * count_from 0 u) by lia.
@@ -268,12 +268,12 @@ Proof.
     rewrite Nat.pow_add_r in IHs.
     assert (H : Nat.max 1 (count 0 s) ^ 7 <= 3 * 3 ^ (2 * count 0 s)).
     { destruct (count 0 s) as [| c]; [simpl; lia |].
-      pose proof (pow_uses (S c)) as H. rewrite Nat.pow_add_r in H.
+      pose proof (pow_copy (S c)) as H. rewrite Nat.pow_add_r in H.
       replace (Nat.max 1 (S c)) with (S c) by lia.
       change (3 ^ 1) with 3 in H. lia. }
     rewrite Nat.pow_mul_l, (Nat.pow_succ_r' 3 (S (size s))).
     revert H IHs.
-    generalize (Nat.max 1 (count 0 s) ^ 7) (uses s ^ 7) (3 ^ (2 * count 0 s))
+    generalize (Nat.max 1 (count 0 s) ^ 7) (copy s ^ 7) (3 ^ (2 * count 0 s))
       (3 ^ (2 * count_from 1 s)) (3 ^ S (size s)).
     intros a b c d e H IHs.
     apply (Nat.le_trans _ (3 * c * (b * d))); [| nia].
@@ -281,16 +281,16 @@ Proof.
     now apply Nat.mul_le_mono_r.
 Qed.
 
-(* `uses` is at most `3 ^ ((size + 1) / 7)`, about `1.17 ^ size` *)
-Theorem uses_exponential t : uses t ^ 7 <= 3 ^ S (size t).
+(* `copy` is at most `3 ^ ((size + 1) / 7)`, about `1.17 ^ size` *)
+Theorem copy_exponential t : copy t ^ 7 <= 3 ^ S (size t).
 Proof.
-  pose proof (uses_size_free t) as H.
+  pose proof (copy_size_free t) as H.
   assert (1 <= 3 ^ (2 * count_from 0 t)) by (apply Nat.neq_0_lt_0, Nat.pow_nonzero; lia).
   nia.
 Qed.
 
 (* `λx. x x x` reaches it exactly *)
-Goal uses (lam (app (app (var 0) (var 0)) (var 0))) ^ 7 =
+Goal copy (lam (app (app (var 0) (var 0)) (var 0))) ^ 7 =
   3 ^ S (size (lam (app (app (var 0) (var 0)) (var 0)))).
 Proof. reflexivity. Qed.
 
@@ -299,9 +299,9 @@ Theorem pair_free_exponential M N k :
   pair_free M -> run k M N -> k ^ 7 <= size M ^ 7 * 3 ^ S (size M).
 Proof.
   intros H Hrun.
-  apply (Nat.le_trans _ ((size M * uses M) ^ 7)).
+  apply (Nat.le_trans _ ((size M * copy M) ^ 7)).
   - apply Nat.pow_le_mono_l. exact (pair_free_bound M k N H Hrun).
-  - rewrite Nat.pow_mul_l. apply Nat.mul_le_mono_l. apply uses_exponential.
+  - rewrite Nat.pow_mul_l. apply Nat.mul_le_mono_l. apply copy_exponential.
 Qed.
 
 (* prints `Closed under the global context` *)

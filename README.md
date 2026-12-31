@@ -182,13 +182,13 @@ Theorem pair_free_SN M : pair_free M -> SN M.
 (* any term which can run forever embeds `Ω` (Theorem 4.13) *)
 Theorem omega_theorem M : infinite M -> substring Omega M.
 
-(* any pair-free term terminates within `size M * uses M` steps *)
+(* any pair-free term terminates within `size M * copy M` steps *)
 Theorem pair_free_bound M : forall k N,
-  pair_free M -> run k M N -> k <= size M * uses M.
+  pair_free M -> run k M N -> k <= size M * copy M.
 
-(* any term which can take more than `size M * uses M` steps embeds `Ω` *)
+(* any term which can take more than `size M * copy M` steps embeds `Ω` *)
 Theorem long_run_Omega M N k :
-  run k M N -> size M * uses M < k -> substring Omega M.
+  run k M N -> size M * copy M < k -> substring Omega M.
 ```
 
 The following definitions are used in the above theorems.
@@ -230,18 +230,18 @@ Inductive run : nat -> term -> term -> Prop :=
 
 `size M` is the size of `M`, defined above.
 
-`uses M` is a product with one number for each duplicator in `M`: how many times it uses its variable. If there are no duplicators, it is 1.
+`copy M` is a product with one number for each duplicator in `M`: how many times it uses its variable. If there are no duplicators, it is 1.
 
 ```coq
-Fixpoint uses (t : term) : nat :=
+Fixpoint copy (t : term) : nat :=
   match t with
   | var n   => 1
-  | app s u => uses s * uses u
-  | lam s   => Nat.max 1 (count 0 s) * uses s
+  | app s u => copy s * copy u
+  | lam s   => Nat.max 1 (count 0 s) * copy s
   end.
 ```
 
-For example, `λx. x x (λz. z z z)` has two duplicators. One uses its variable 2 times and the other 3 times, so `uses` is `2 * 3 = 6`.
+For example, `λx. x x (λz. z z z)` has two duplicators. One uses its variable 2 times and the other 3 times, so `copy` is `2 * 3 = 6`.
 
 The theorem numbers are from the paper by van Raamsdonk, Severi, Sørensen and Xi (see [Credits](#credits)).
 The last two theorems are not proved in the paper.
@@ -260,7 +260,7 @@ The proofs are explained in [PROOFS.md](PROOFS.md). In short:
 
 - [`omega_theorem`](PROOFS.md#omega_theorem-omegatheoremv): A term which can run forever cannot be pair-free, so it embeds `Ω`.
 
-- [`pair_free_bound`](PROOFS.md#pair_free_bound-boundv): `size * uses` goes down by at least 1 each time we reduce the front, and no other order can take more steps than this limit.
+- [`pair_free_bound`](PROOFS.md#pair_free_bound-boundv): `size * copy` goes down by at least 1 each time we reduce the front, and no other order can take more steps than this limit.
 
 - [`long_run_Omega`](PROOFS.md#long_run_omega-boundv): A term which can take more steps than this limit also embeds `Ω`.
 
@@ -290,7 +290,7 @@ These results in the paper are stronger than ours:
 | [`PairFree.v`](theories/PairFree.v) | `pair_free_SN` |
 | [`OmegaTheorem.v`](theories/OmegaTheorem.v) | `substring`, `Omega`, and `omega_theorem` |
 | [`Runs.v`](theories/Runs.v) | reductions with a number of steps, and one half of Lemma 3.18 |
-| [`Bound.v`](theories/Bound.v) | `uses`, `pair_free_bound`, `long_run_Omega`, and the exponential limit |
+| [`Bound.v`](theories/Bound.v) | `copy`, `pair_free_bound`, `long_run_Omega`, and the exponential limit |
 
 ## Build
 
