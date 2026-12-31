@@ -309,6 +309,6 @@ The Omega theorem is by Morten Heine Sørensen. The proof here follows section 4
 
 ### Authorship
 
-Claude wrote most of the Rocq proofs and suggested the limit for the bound theorem.
-The formulation, structure, and bound extensions are mine. I also verified and checked all the definitions and statements.
+Claude wrote most of the Rocq proofs and suggested the limit on the number of steps.
+The formulation and structure are mine. I checked all the definitions and statements.
 The proofs are checked by the Rocq kernel.
