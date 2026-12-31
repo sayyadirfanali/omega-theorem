@@ -1,4 +1,4 @@
-# The Omega theorem in Rocq
+# Omega Theorem
 
 This is a constructive Rocq 9 formalisation of the Omega Theorem by Morten Heine Sørensen.
 It follows the proof in the paper *Perpetual Reductions in λ-Calculus*
@@ -75,7 +75,7 @@ The easiest way to do this is to pass `ω` as the argument to another `ω`
 This is the `Ω` we met before.
 Note that a duplicator never copies itself. It only copies its argument, which here happens to be the same term.
 
-## What Embedding Means
+## Embedding
 
 `Ω` is merely one example of a term which can run forever.
 In fact, it's the simplest example.
@@ -118,7 +118,7 @@ So, an embedded `Ω` is necessary but not sufficient to run forever.
 We cannot hope to fix this with a better check.
 If a program could always tell whether a term can run forever, it would solve the halting problem.
 
-## Duplicator Pairs
+## Duplicator
 
 There are many ways to delete parts of a term, and we do not want to try all of them.
 But we can find an embedded `Ω` by just counting.
@@ -151,7 +151,7 @@ This means that we do not have to think about deletion in the main proof. We onl
 
 > **A pair-free term always terminates.**
 
-## The Intuition behind the Proof
+## Intuition
 
 Think of the duplicators in a term as its fuel.
 
@@ -310,4 +310,5 @@ The Omega theorem is by Morten Heine Sørensen. The proof here follows section 4
 ### Authorship
 
 Claude wrote most of the Rocq proofs and suggested the limit for the bound theorem.
-The formulation, structure, and bound extensions are mine. I also verified and checked all the definitions and statements. The proofs are checked by the Rocq kernel.
+The formulation, structure, and bound extensions are mine. I also verified and checked all the definitions and statements.
+The proofs are checked by the Rocq kernel.
