@@ -1,7 +1,7 @@
 # Omega Theorem
 
 This is a constructive Rocq 9 formalisation of the Omega Theorem by Morten Heine Sørensen.
-It follows the proof in the paper *Perpetual Reductions in λ-Calculus*
+It follows the proof in the paper *Perpetual Reductions in λ-Calculus* (see [Credits](#credits)).
 
 There are many terms in Lambda Calculus which can be reduced forever.
 One of the simpler ones is called `Ω`, which is defined to be `(λx. x x) (λx. x x)`.
@@ -24,6 +24,7 @@ A λ-term **reduces** by replacing a variable with an argument, like this
 ```
 
 In general, one **step** turns `(λx. P) Q` into `P` with every `x` replaced by `Q`.
+We call `(λx. P) Q` a **redex**, and write the result as `P[x := Q]`.
 A step can happen anywhere inside a term, so there can be many different ways to reduce the same term.
 
 This lets us say exactly what we mean by running forever:
@@ -112,7 +113,7 @@ Now we ask the question: Is there a term that can run forever in a completely di
 The **Omega Theorem** answers **No.** In other words, every single λ-term **which can run forever** must **embed `Ω`**.
 
 It is important to note that the converse is not true.
-For example, `(λx. y x x) (λx. y x x)` does embed `Ω`, but it terminates after just one step, as `y` at the front blocks any further reduction.
+For example, `(λx. y x x) (λx. y x x)` does embed `Ω`, but it terminates after just one step, as the leftmost `y` blocks any further reduction.
 
 So, an embedded `Ω` is necessary but not sufficient to run forever.
 We cannot hope to fix this with a better check.
@@ -153,18 +154,18 @@ This means that we do not have to think about deletion in the main proof. We onl
 
 ## Intuition
 
-The termination argument comes down to counting the duplicators and then the size and observing that they decrease in reduction.
+The termination argument comes down to counting the duplicators and then the size, and observing that they decrease when we reduce a redex.
 
-In technical terms, we perform well-founded induction on the lambda terms with the measure `(duplicator count, term size)` with lexicographical ordering.
+In technical terms, we perform well-founded induction on the λ-terms with the measure `(duplicator count, term size)`, ordered lexicographically.
 
 Say we reduce `(λx. P) Q`, where `P` uses `x` exactly `c` times.
 
-Once contracted, the `λx` is gone, and `Q` is essentially "copied" `c` times (inside P).
+Once contracted, the `λx` is gone, and `Q` is essentially "copied" `c` times (inside `P`).
 
-Now we count the duplicators after reduction,
+Now we count the duplicators after reduction:
 
 ```
-duplicators in P[x:= Q] = duplicators in P + c * duplicators in Q
+duplicators in P[x := Q] = duplicators in P + c * duplicators in Q
 ```
 
 The number of duplicators can only go up because of the product `c * duplicators in Q`.
@@ -182,8 +183,11 @@ Compare this with `Ω`, where `c` is 2 and `Q` has one duplicator.
 One duplicator is spent, but the product gives two new ones. So there are always two.
 
 The same argument also limits the number of steps.
-When `c ≥ 2`, the size grows by less than `c` times, and we lose a duplicator which uses its variable `c` times.
+When `c ≥ 2`, the new size is less than `c` times the old size, and we lose a duplicator which uses its variable `c` times.
 So, if we multiply the size by the number of uses of every duplicator, the result goes down in each of these steps.
+
+This only counts the duplicators in the redex itself. A step can also turn a `λ` outside the redex into a duplicator.
+[PROOFS.md](PROOFS.md) explains why this is not a problem.
 
 ## Theorems
 
@@ -212,6 +216,18 @@ The following definitions are used in the above theorems.
 ```coq
 Inductive SN (M : term) : Prop :=
 | SN_intro : (forall N, step M N -> SN N) -> SN M.
+```
+
+`pair_free M` means that no application in `M` has a duplicator in each half. `count_duplicators` counts the duplicators in a term.
+
+```coq
+Fixpoint pair_free (t : term) : Prop :=
+  match t with
+  | var n   => True
+  | app s u => pair_free s /\ pair_free u /\
+      (count_duplicators s = 0 \/ count_duplicators u = 0)
+  | lam s   => pair_free s
+  end.
 ```
 
 `infinite M` means that `M` can run forever. There is an infinite sequence of terms which starts at `M`, and each one reduces to the next.
@@ -288,7 +304,12 @@ This is not constructive for two reasons:
 - At each step, `F2` has to know whether a part of the term terminates, and no program can decide this.
 - A contradiction only shows that there is no infinite reduction. This is weaker than `SN`, unless we use classical logic.
 
-Instead, we use well-founded induction on terms, ordered by `(duplicator count, term size)` which builds `SN` directly.
+Instead, we use well-founded induction on terms, ordered by `(duplicator count, term size)`, which builds `SN` directly.
+
+Two results in the paper are stronger than ours:
+
+- Lemma 4.7 shows that every step keeps a term pair-free. We prove this only for the redex at the front.
+- Lemma 3.18 gives the exact length of the longest reduction. We prove only the upper limit.
 
 ## Files
 
@@ -318,8 +339,6 @@ The Omega theorem is by Morten Heine Sørensen. The proof here follows section 4
 
 > Femke van Raamsdonk, Paula Severi, Morten Heine B. Sørensen and Hongwei Xi. *Perpetual Reductions in λ-Calculus*. Information and Computation 149, 173–225 (1999).
 
-### Authorship
-
-Claude wrote most of the Rocq proofs and suggested the limit on the number of steps.
-The formulation and structure are mine. I checked all the definitions and statements.
+Claude wrote many of the Rocq proofs and suggested the limit on the number of steps in bounds theorem.
+The proof structure, including the constructive formulation, is mine. I also checked all the definitions and examples.
 The proofs are checked by the Rocq kernel.

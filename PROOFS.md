@@ -1,13 +1,15 @@
 # Proofs
 
-Let's see how the proofs of major theorems work.
+Let's see how the proofs of the major theorems work.
+Words like *duplicator*, *pair-free* and *embeds* are defined in the [README](README.md).
 
-We'd first start with a few relevant definitions:
+We also need two more definitions:
 
 - A **redex** is a part of the term of the form `(λx. P) Q`, which can be reduced.
 - The **front** of a term is its leftmost symbol, ignoring the brackets.
 
 Here are all the main proofs:
+
 - [`pair_free_SN`](#pair_free_sn-pairfreev)
 - [`SN_redex`](#sn_redex-strongnormalisationv)
 - [`pair_free_or_Omega`](#pair_free_or_omega-omegatheoremv)
@@ -62,7 +64,7 @@ But if we naively count both of them as duplicators, the measure won't go down.
 Hence, we remove `λx` and `λz` first, and only then count the duplicators. Now, the count goes from 1 to 0.
 
 The paper solves the same problem with a reduction strategy it calls `F2`.
-We avoid it in favour of this to get a constructive proof (see [Differences from Morten's Paper](README.md#differences-from-mortens-paper)).
+We avoid it in favour of this to get a constructive proof (see [Differences from the Original Paper](README.md#differences-from-the-original-paper)).
 
 We also need to prove the term stays pair-free after we have reduced it, so the same argument can be used again.
 This is `pair_free_beta` in `Duplicators.v`. It follows from the same two possibilities:
