@@ -1,7 +1,7 @@
 (* a term with an infinite reduction path contains `Ω` *)
 
 From Stdlib Require Import PeanoNat Lia.
-From OmegaTheorem Require Import Definitions Duplicators PairFree.
+From OmegaTheorem Require Import Definitions Substitution Duplicators PairFree.
 
 (* `P <| Q` means `P` is left after deleting parts of `Q` *)
 Inductive substring : term -> term -> Prop :=
@@ -126,6 +126,73 @@ Proof.
     left. exact Hs.
 Qed.
 
+(* the other direction: deleting parts of a term never adds a use, a duplicator or a pair *)
+
+Lemma count_substring P Q : substring P Q -> forall n, count n P <= count n Q.
+Proof.
+  induction 1 as [m | P Q _ IH | P Q Z _ IH | P Q Z _ IH | P Q _ IH
+    | P1 P2 Q1 Q2 _ IH1 _ IH2]; intro n; simpl.
+  - lia.
+  - rewrite <- (count_shift_S n P). apply IH.
+  - pose proof (IH n). lia.
+  - pose proof (IH n). lia.
+  - apply IH.
+  - pose proof (IH1 n). pose proof (IH2 n). lia.
+Qed.
+
+Lemma duplicators_substring P Q :
+  substring P Q -> count_duplicators P <= count_duplicators Q.
+Proof.
+  induction 1 as [m | P Q _ IH | P Q Z _ IH | P Q Z _ IH | P Q H IH
+    | P1 P2 Q1 Q2 _ IH1 _ IH2]; simpl; try lia.
+  - rewrite duplicators_shift in IH. lia.
+  - pose proof (count_substring P Q H 0).
+    destruct (Nat.leb_spec (count 0 P) 1), (Nat.leb_spec (count 0 Q) 1); lia.
+Qed.
+
+(* renaming does not hide a pair *)
+Lemma pair_free_rename_inv t : forall r,
+  injective r -> pair_free (rename r t) -> pair_free t.
+Proof.
+  induction t as [n | s IHs u IHu | s IHs]; intros r Hr H; simpl in H |- *.
+  - exact I.
+  - destruct H as [Hs [Hu Hd]]. rewrite !duplicators_rename in Hd by exact Hr.
+    repeat split; [now apply (IHs r) | now apply (IHu r) | exact Hd].
+  - exact (IHs (rename_in_lam r) (injective_rename_in_lam r Hr) H).
+Qed.
+
+Lemma pair_free_substring P Q : substring P Q -> pair_free Q -> pair_free P.
+Proof.
+  induction 1 as [m | P Q _ IH | P Q Z _ IH | P Q Z _ IH | P Q _ IH
+    | P1 P2 Q1 Q2 H1 IH1 H2 IH2]; simpl; intro H.
+  - exact I.
+  - exact (pair_free_rename_inv P S injective_S (IH H)).
+  - now apply IH.
+  - now apply IH.
+  - now apply IH.
+  - destruct H as [HQ1 [HQ2 Hd]].
+    pose proof (duplicators_substring P1 Q1 H1).
+    pose proof (duplicators_substring P2 Q2 H2).
+    repeat split; [now apply IH1 | now apply IH2 | lia].
+Qed.
+
+(* a term embeds `ω` exactly when it has a duplicator *)
+Theorem omega_iff t : substring omega t <-> 1 <= count_duplicators t.
+Proof.
+  split; intro H.
+  - exact (duplicators_substring omega t H).
+  - destruct (no_duplicators_or_omega t) as [E | E]; [lia | exact E].
+Qed.
+
+(* a term is pair free exactly when it does not embed `Ω` (Remark 4.6) *)
+Theorem pair_free_iff t : pair_free t <-> ~ substring Omega t.
+Proof.
+  split; intro H.
+  - intro HO. apply pair_free_substring in HO; [| exact H].
+    destruct HO as [_ [_ [E | E]]]; discriminate E.
+  - destruct (pair_free_or_Omega t) as [E | E]; [exact E | now destruct H].
+Qed.
+
 (* Omega Theorem (Theorem 4.13) *)
 Theorem omega_theorem M : infinite M -> substring Omega M.
 Proof.
@@ -136,3 +203,5 @@ Qed.
 
 (* prints `Closed under the global context` *)
 Print Assumptions omega_theorem.
+Print Assumptions omega_iff.
+Print Assumptions pair_free_iff.

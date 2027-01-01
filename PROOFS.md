@@ -116,8 +116,12 @@ This theorem proves that a term is either pair-free, or it embeds `Ω`.
 
 The proof is constructive. If the term is not pair-free, it shows how to delete parts of it to get `Ω`.
 
-The opposite direction, that a pair-free term does not embed `Ω`, is also in the paper (Remark 4.6).
-We do not need it, so we do not prove it here.
+The opposite direction, that a pair-free term does not embed `Ω`, is also true (Remark 4.6).
+Deleting parts of a term never adds a use, a duplicator or a pair, so we can never get `Ω` from a pair-free term.
+
+Together, they give `pair_free_iff`: a term is pair-free exactly when it does not embed `Ω`.
+
+The Omega Theorem does not need the opposite direction. We prove it for completeness.
 
 ## `omega_theorem` (`OmegaTheorem.v`)
 
