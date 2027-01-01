@@ -153,23 +153,37 @@ This means that we do not have to think about deletion in the main proof. We onl
 
 ## Intuition
 
-Think of the duplicators in a term as its fuel.
+The termination argument comes down to counting the duplicators and then the size and observing that they decrease in reduction.
 
-When a duplicator reduces, it gets spent.
-The term can get bigger, but it has used some of its fuel.
+In technical terms, we perform well-founded induction on the lambda terms with the measure `(duplicator count, term size)` with lexicographical ordering.
 
-The only way to get more fuel is to copy it.
-For this, a duplicator must have another duplicator in its argument.
-But that is a duplicator pair, and a pair-free term does not have one.
+Say we reduce `(λx. P) Q`, where `P` uses `x` exactly `c` times.
 
-So a pair-free term can use its fuel, but it can never make more.
-Compare this with `Ω`, where one duplicator is spent and one is copied in each step, so there are always two.
+Once contracted, the `λx` is gone, and `Q` is essentially "copied" `c` times (inside P).
 
-When there is no fuel left, each step makes the term smaller. Then it must terminate.
+Now we count the duplicators after reduction,
 
-This also tells us how many steps a pair-free term can take.
-A duplicator which uses its variable `c` times makes the term at most `c` times bigger, and it can do this only once.
-So if we multiply these numbers for all the duplicators, and then multiply by the size of the term, we get a limit on the number of steps.
+```
+duplicators in P[x:= Q] = duplicators in P + c * duplicators in Q
+```
+
+The number of duplicators can only go up because of the product `c * duplicators in Q`.
+
+This needs `c ≥ 2` and simultaneously a duplicator inside `Q`. But that means `λx. P` and `Q` form a duplicator pair, which the condition rules out.
+
+So, there are only two cases:
+
+- `c ≤ 1`: Nothing is copied. The size goes down, and the number of duplicators does not go up.
+- `c ≥ 2`: `Q` has no duplicators, so the product is 0. The size can go up, but the duplicator `λx. P` is spent, so the number of duplicators goes down.
+
+In both cases, `(number of duplicators, size)` goes down lexicographically, so the term must terminate.
+
+Compare this with `Ω`, where `c` is 2 and `Q` has one duplicator.
+One duplicator is spent, but the product gives two new ones. So there are always two.
+
+The same argument also limits the number of steps.
+When `c ≥ 2`, the size grows by less than `c` times, and we lose a duplicator which uses its variable `c` times.
+So, if we multiply the size by the number of uses of every duplicator, the result goes down in each of these steps.
 
 ## Theorems
 
