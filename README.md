@@ -12,7 +12,6 @@ The Omega Theorem makes this intuition precise.
 It says that if a term can be reduced forever, then `Ω` is *embedded* in it.
 We define both of these precisely below.
 
-Ensuring `Ω` is not embedded in a term doesn't just ensure termination (strong normalisation).
 We also provide a numerical limit on how many steps such a term (without `Ω` embedded) can take.
 
 ## Infinite Runs
@@ -36,6 +35,15 @@ For example, `(λx. w) Ω` can run forever.
 It reduces to `w` in one step, but we can also keep reducing the `Ω` inside it.
 
 The **size** of a term is the number of variables, applications and `λ`s in it.
+
+```coq
+Fixpoint size (t : term) : nat :=
+  match t with
+  | var n   => S O
+  | app s u => S (size s + size u)
+  | lam s   => S (size s)
+  end.
+```
 
 In many cases, like the first one here, reduction causes the term to get smaller.
 The `λ` and the application are gone, but the `z` only moved to a different place.
@@ -165,7 +173,7 @@ Once contracted, the `λx` is gone, and `Q` is essentially "copied" `c` times (i
 Now we count the duplicators after reduction:
 
 ```
-duplicators in P[x := Q] = duplicators in P + c * duplicators in Q
+duplicators in P[x:= Q] = duplicators in P + c * duplicators in Q
 ```
 
 The number of duplicators can only go up because of the product `c * duplicators in Q`.
