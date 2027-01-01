@@ -111,34 +111,64 @@ Proof.
       repeat split; [exact Hi | now apply (run_cons j N Q2) | lia].
 Qed.
 
-(* the arithmetic for `(λx. P) Q R1 ... Rn`, where `c` is the uses of `x` *)
-(* `p`, `q` and `b` are the sizes of `P`, `Q` and `P[x := Q]` *)
+(* how the limit changes when the redex in `(λx. P) Q R1 ... Rn` is reduced *)
 
 (* `x` is not used, so there is room for the steps of `Q` too *)
-Lemma room_unused i j p q r up uq u :
-  1 <= up -> 1 <= uq -> 1 <= u ->
-  i <= q * uq -> j <= (p + r) * (up * u) ->
-  i + j + 1 <= (S (S p + q) + r) * (up * uq * u).
+Lemma limit_redex_unused P Q Rs : count 0 P = 0 ->
+  size Q * copy Q + size (apps (beta P Q) Rs) * copy (apps (beta P Q) Rs) + 1 <=
+    size (apps (app (lam P) Q) Rs) * copy (apps (app (lam P) Q) Rs).
 Proof.
-  intros Hup Huq Hu Hi Hj.
-  replace (up * uq * u) with (uq * (up * u)) by lia.
-  assert (Hw : 1 <= up * u) by nia.
-  revert Hj Hw. generalize (up * u) as w. intros w Hj Hw.
-  assert (H1 : q * uq <= q * (uq * w)) by nia.
-  assert (H2 : (p + r) * w <= (p + r) * (uq * w)) by nia.
-  assert (H3 : 1 <= uq * w) by nia.
+  intro Hc.
+  destruct (measure_apps Rs) as [r [u [Hu Happs]]].
+  destruct (Happs (app (lam P) Q)) as [-> ->].
+  destruct (Happs (beta P Q)) as [-> ->].
+  pose proof (size_beta P Q) as Hsize.
+  pose proof (copy_pos P) as HP. pose proof (copy_pos Q) as HQ.
+  rewrite copy_beta. simpl size. cbn [copy].
+  rewrite Hc in Hsize |- *. rewrite Nat.pow_0_r.
+  replace (size (beta P Q)) with (size P) by lia.
+  replace (Nat.max 1 0) with 1 by reflexivity.
+  replace (1 * copy P * copy Q * u) with (copy Q * (copy P * u)) by lia.
+  replace (copy P * 1 * u) with (copy P * u) by lia.
+  assert (Hw : 1 <= copy P * u) by nia.
+  revert Hw. generalize (copy P * u) as w. intros w Hw.
+  assert (H1 : size Q * copy Q <= size Q * (copy Q * w)) by nia.
+  assert (H2 : (size P + r) * w <= (size P + r) * (copy Q * w)) by nia.
+  assert (H3 : 1 <= copy Q * w) by nia.
   nia.
 Qed.
 
-(* `Q` is copied `c` times, but `copy` is divided by `c` *)
-Lemma room_used j b c p q r w :
-  1 <= w -> 1 <= c -> b + c = p + c * q ->
-  j <= (b + r) * w ->
-  j + 1 <= (S (S p + q) + r) * (c * w).
+(* `Q` is used once, or it has no duplicators *)
+Lemma copy_beta_used P Q : pair_free (app (lam P) Q) -> 1 <= count 0 P ->
+  copy (beta P Q) = copy P * copy Q.
 Proof.
-  intros Hw Hc Hb Hj.
-  assert (H : b + r + 1 <= (S (S p + q) + r) * c) by nia.
-  assert (H1 : (b + r + 1) * w <= (S (S p + q) + r) * c * w)
+  intros [_ [_ Hd]] Hc. simpl in Hd. rewrite copy_beta.
+  destruct (Nat.eq_dec (count 0 P) 1) as [E | E].
+  - now rewrite E, Nat.pow_1_r.
+  - assert (HQ : count_duplicators Q = 0).
+    { revert Hd. destruct (Nat.leb_spec (count 0 P) 1); lia. }
+    now rewrite (copy_no_duplicators Q HQ), Nat.pow_1_l.
+Qed.
+
+(* `x` is used `c` times, so `size` grows less than `c` times and `copy` is divided by `c` *)
+Lemma limit_redex_used P Q Rs : pair_free (app (lam P) Q) -> 1 <= count 0 P ->
+  size (apps (beta P Q) Rs) * copy (apps (beta P Q) Rs) + 1 <=
+    size (apps (app (lam P) Q) Rs) * copy (apps (app (lam P) Q) Rs).
+Proof.
+  intros H Hc.
+  destruct (measure_apps Rs) as [r [u [Hu Happs]]].
+  destruct (Happs (app (lam P) Q)) as [-> ->].
+  destruct (Happs (beta P Q)) as [-> ->].
+  pose proof (size_beta P Q) as Hsize.
+  pose proof (copy_pos P) as HP. pose proof (copy_pos Q) as HQ.
+  rewrite (copy_beta_used P Q H Hc). simpl size. cbn [copy].
+  replace (Nat.max 1 (count 0 P)) with (count 0 P) by lia.
+  revert Hsize Hc. generalize (size (beta P Q)) (count 0 P). intros b c Hsize Hc.
+  replace (c * copy P * copy Q * u) with (c * (copy P * copy Q * u)) by lia.
+  assert (Hw : 1 <= copy P * copy Q * u) by nia.
+  revert Hw. generalize (copy P * copy Q * u) as w. intros w Hw.
+  assert (H1 : b + r + 1 <= (S (S (size P) + size Q) + r) * c) by nia.
+  assert (H2 : (b + r + 1) * w <= (S (S (size P) + size Q) + r) * c * w)
     by (now apply Nat.mul_le_mono_r).
   nia.
 Qed.
@@ -159,59 +189,28 @@ Proof.
     + inversion Hrun as [| k' M' N1 K Hstep _]; subst; [lia | inversion Hstep].
     + destruct H as [HM [HK _]].
       destruct (run_neutral k M K N Hne Hrun) as [i [j [M' [K' [Hi [Hj E]]]]]].
-      pose proof (IH M (smaller_appl M K) i M' HM Hi) as BM.
-      pose proof (IH K (smaller_appr M K) j K' HK Hj) as BK.
+      pose proof (IH M (smaller_appl M K) i M' HM Hi).
+      pose proof (IH K (smaller_appr M K) j K' HK Hj).
       pose proof (copy_pos M). pose proof (copy_pos K).
       subst k. simpl size. cbn [copy]. nia.
   - (* `(λx. P) Q R1 ... Rn` *)
     subst M.
     pose proof (pair_free_apps_head Rs _ H) as Hredex.
-    assert (Hs : smaller (apps (beta P Q) Rs) (apps (app (lam P) Q) Rs)).
-    { apply smaller_apps. now apply smaller_beta. }
-    assert (Hb : pair_free (apps (beta P Q) Rs)).
-    { apply (pair_free_apps Rs (app (lam P) Q)); [| | exact H].
-      - apply no_duplicators_beta.
-      - apply pair_free_beta. }
-    destruct Hredex as [_ [HQ Hd]]. simpl in Hd.
-    destruct (measure_apps Rs) as [r [u [Hu Happs]]].
-    destruct (Happs (app (lam P) Q)) as [E1 E2].
-    destruct (Happs (beta P Q)) as [E3 E4].
-    pose proof (size_beta P Q) as Hsize.
-    rewrite copy_beta in E4.
-    pose proof (copy_pos P) as HuP. pose proof (copy_pos Q) as HuQ.
-    rewrite E1, E2. simpl size. cbn [copy].
+    pose proof (smaller_apps Rs _ _ (smaller_beta P Q Hredex)) as Hs.
+    pose proof (pair_free_apps Rs _ _ (no_duplicators_beta P Q)
+      (pair_free_beta P Q) H) as Hb.
     destruct (Nat.eq_dec (count 0 P) 0) as [Hc | Hc].
     + (* `x` is not used, so count the steps of `Q` separately *)
       destruct (run_redex_unused k P Q Rs N Hc Hrun)
         as [i [j [Q' [N' [Hi [Hj Hk]]]]]].
-      assert (Hsq : smaller Q (apps (app (lam P) Q) Rs)).
-      { apply smaller_in_head. apply smaller_appr. }
-      pose proof (IH Q Hsq i Q' HQ Hi) as BQ.
-      pose proof (IH _ Hs j N' Hb Hj) as BT.
-      rewrite E3, E4, Hc, Nat.pow_0_r, Nat.mul_1_r in BT.
-      rewrite Hc in Hsize |- *.
-      replace (size (beta P Q)) with (size P) in BT by lia.
-      apply (Nat.le_trans _ (i + j + 1)); [exact Hk |].
-      replace (Nat.max 1 0 * copy P) with (copy P) by (simpl; lia).
-      now apply room_unused.
-    + (* `x` is used, so run the redex first *)
+      pose proof (smaller_in_head Rs _ _ (smaller_appr (lam P) Q)) as HsQ.
+      pose proof (IH Q HsQ i Q' (proj1 (proj2 Hredex)) Hi).
+      pose proof (IH _ Hs j N' Hb Hj).
+      pose proof (limit_redex_unused P Q Rs Hc). lia.
+    + (* `x` is used, so reduce the redex first *)
       destruct (run_redex_used k P Q Rs N) as [j [N' [Hj Hk]]]; [lia | exact Hrun |].
-      pose proof (IH _ Hs j N' Hb Hj) as BT.
-      rewrite E3, E4 in BT.
-      apply (Nat.le_trans _ (j + 1)); [exact Hk |].
-      replace (Nat.max 1 (count 0 P)) with (count 0 P) by lia.
-      replace (count 0 P * copy P * copy Q * u)
-        with (count 0 P * (copy P * copy Q * u)) by lia.
-      (* `Q` is used once, or it has no duplicators *)
-      assert (E : copy Q ^ count 0 P = copy Q).
-      { destruct (Nat.eq_dec (count 0 P) 1) as [E | E].
-        - rewrite E. apply Nat.pow_1_r.
-        - assert (HQ0 : count_duplicators Q = 0).
-          { revert Hd. destruct (Nat.leb_spec (count 0 P) 1); lia. }
-          rewrite (copy_no_duplicators Q HQ0). apply Nat.pow_1_l. }
-      rewrite E in BT.
-      apply (room_used j (size (beta P Q))); [| lia | exact Hsize | exact BT].
-      nia.
+      pose proof (IH _ Hs j N' Hb Hj).
+      pose proof (limit_redex_used P Q Rs Hredex ltac:(lia)). lia.
 Qed.
 
 (* a run longer than `size M * copy M` needs `Ω` *)
